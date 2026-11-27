@@ -1,0 +1,42 @@
+# Fájl mentési útvonala: .htaccess (a /tools/pim/ mappában)
+# Funkció: Belső könyvtárak védelme, PHP verzió elrejtése és Front Controller irányítás ispmanager / Apache 2.4 alatt.
+
+<IfModule mod_headers.c>
+    Header unset X-Powered-By
+    Header always unset X-Powered-By
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# Érzékeny fájlok közvetlen HTTP elérésének tiltása
+<FilesMatch "^(\.env|\.git|composer\.(json|lock)|MIGRATION_PLAN\.md|.*\.(sqlite|sqlite3|db|log|lock|sql|sh))$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /tools/pim/
+
+    # Belső rendszermappák és üres mappalistázások blokkolása (403 Forbidden)
+    RewriteRule ^(config|storage|src|database|templates|bin|vendor)(/|$) - [F,L,NC]
+    RewriteRule ^(assets|fonts)/?$ - [F,L,NC]
+
+    # Belépési pontok közvetlen átengedése
+    RewriteRule ^(index|install)\.php$ - [L]
+
+    # Meglévő statikus fájlok közvetlen kiszolgálása
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^(assets|fonts)/ - [L]
+
+    # Minden egyéb kérés (/api/..., /download stb.) irányítása az index.php Front Controllerre
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>
